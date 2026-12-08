@@ -151,6 +151,13 @@ describe("generateMouPdf", () => {
     expect(text).toContain(`Application ID ${fmasApplication.id}`)
   })
 
+  it("produces a valid PDF for slhp with hernia wording", async () => {
+    const app = baseApplication({ application_type_id: "slhp" })
+    const buffer = await generateMouPdf(app, "AMASI Safe Laparoscopic Hernia Programme")
+    expect(buffer.subarray(0, 5).toString()).toBe("%PDF-")
+    expect(extractPdfText(buffer)).toContain("Hernia")
+  })
+
   it("produces a valid, non-trivial PDF for the Article family (slcp)", async () => {
     const buffer = await generateMouPdf(slcpApplication, "AMASI Safe Laparoscopic Cholecystectomy")
     expect(buffer.subarray(0, 4).toString()).toBe("%PDF")
@@ -247,5 +254,17 @@ describe("generateMouPdf", () => {
       expect(text).toContain("PROGRAMME ORGANIZER")
       expect(text).not.toContain("NEXTGEN ORGANIZER")
     })
+  })
+})
+
+describe("rupee symbol and sample PDFs", () => {
+  it("renders Rs. instead of a broken rupee glyph, and the sample PDF omits the approval banner", async () => {
+    const { generateSampleMouPdf } = await import("@/lib/mou/mou-pdf")
+    const text = extractPdfText(await generateSampleMouPdf("slcp", "AMASI Safe Laparoscopic Cholecystectomy"))
+    expect(text).toContain("Rs. 500")
+    expect(text).not.toContain("¹500")
+    expect(text).not.toContain("verified by a one-time code")
+    expect(text).not.toContain("Application ID")
+    expect(text).toContain("sample for review only")
   })
 })

@@ -91,6 +91,11 @@ export const EVENT_TYPE_CONFIG: Record<ApplicationTypeId, EventTypeUiConfig | Mo
     fields: ["amasi_membership_number", "auditorium_facilities", "committee_member_photo", "institution_photo",
       "high_speed_internet", "expected_participants", "live_surgery_demo", "zone"],
   },
+  slhp: {
+    id: "slhp", label: "Safe Laparoscopic Hernia Programme", description: "SLHP hosting application",
+    fields: ["amasi_membership_number", "auditorium_facilities", "committee_member_photo", "institution_photo",
+      "high_speed_internet", "expected_participants", "live_surgery_demo", "zone"],
+  },
   workshop: {
     id: "workshop", label: "Workshop / CME / Conference", description: "AMASI workshop, CME, or conference hosting application (other than AMASICON)",
     fields: ["amasi_membership_number", "event_name", "expected_participants", "live_surgery_demo", "zone"],

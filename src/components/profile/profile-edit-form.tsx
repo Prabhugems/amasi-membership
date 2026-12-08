@@ -919,7 +919,7 @@ export function ProfileEditForm({ data, onChange, onSave, onCancel, isAdmin = fa
               )}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Select label="MCI Council State" value={data.mciCouncilState} onChange={(v) => update("mciCouncilState", v)} options={INDIAN_STATES} searchable show={!quickFill || !data.mciCouncilState} />
+              <Select label="MCI Council State" value={data.mciCouncilState} onChange={(v) => update("mciCouncilState", v)} options={[...INDIAN_STATES, "Nepal", "Other (outside India)"]} searchable show={!quickFill || !data.mciCouncilState} />
               <div className={!quickFill ? "" : "hidden"}>
                 <Label className="text-sm font-medium flex items-center gap-1.5">
                   IMR Registration No

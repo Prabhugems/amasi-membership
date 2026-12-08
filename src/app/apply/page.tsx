@@ -16,7 +16,7 @@ import {
 import { toast } from "sonner"
 import * as Sentry from "@sentry/nextjs"
 import {
-  MEMBERSHIP_TYPES, INDIAN_STATES, STATE_TO_ZONE,
+  MEMBERSHIP_TYPES, INDIAN_STATES, COUNCIL_STATE_OPTIONS, STATE_TO_ZONE,
   calculateFee, getMembershipType, DOC_LABELS, INITIAL_FORM_DATA,
 } from "@/lib/membership-types"
 import type { ApplicationFormData, MembershipType, DocType, OCRVerification } from "@/lib/membership-types"
@@ -1789,7 +1789,7 @@ function ApplyForm() {
       }
 
       // MCI council state → auto-fill address state if empty
-      if (field === "mciCouncilState" && !prev.state) {
+      if (field === "mciCouncilState" && !prev.state && (INDIAN_STATES as readonly string[]).includes(value)) {
         updated.state = value
         updated.zone = STATE_TO_ZONE[value] || ""
       }
@@ -3460,7 +3460,7 @@ function ApplyForm() {
                 {wasInitiallyMissing("eduPostgradYear") && type?.requiresPG && <StableSelectInput field="eduPostgradYear" label="PG Year" options={YEAR_OPTIONS} required value={formData.eduPostgradYear || ""} error={errors.eduPostgradYear} isFilled={!!formData.eduPostgradYear} onChange={updateField} />}
                 {wasInitiallyMissing("mciCouncilNumber") && formData.membershipType !== "ILM" && <StableFieldInput field="mciCouncilNumber" label="MCI/Council Number" required value={formData.mciCouncilNumber || ""} error={errors.mciCouncilNumber} placeholder="e.g. 2021055120" isFilled={!!formData.mciCouncilNumber} onChange={updateField} />}
                 {wasInitiallyMissing("mciCouncilState") && formData.membershipType !== "ILM" && (
-                  <StableSelectInput field="mciCouncilState" label="Council State" options={INDIAN_STATES} required value={formData.mciCouncilState || ""} error={errors.mciCouncilState} isFilled={!!formData.mciCouncilState} onChange={updateField} />
+                  <StableSelectInput field="mciCouncilState" label="Council State" options={COUNCIL_STATE_OPTIONS} required value={formData.mciCouncilState || ""} error={errors.mciCouncilState} isFilled={!!formData.mciCouncilState} onChange={updateField} />
                 )}
                 {wasInitiallyMissing("asiMembershipNo") && type?.requiresASI && <StableFieldInput field="asiMembershipNo" label="ASI Membership No" required value={formData.asiMembershipNo || ""} error={errors.asiMembershipNo} placeholder={PLACEHOLDERS.asiMembershipNo || ""} isFilled={!!formData.asiMembershipNo} onChange={updateField} />}
               </div>
@@ -3629,7 +3629,7 @@ function ApplyForm() {
                       <Label className="text-xs">MCI/Council Number <span className="text-destructive">*</span><FieldHelp text={FIELD_HELP.mciCouncilNumber} /></Label>
                       <Input value={formData.mciCouncilNumber} onChange={(e) => updateField("mciCouncilNumber", e.target.value)} className={errors.mciCouncilNumber ? "border-destructive" : ""} />
                     </div>
-                    <StableSelectInput field="mciCouncilState" label="Council State" options={INDIAN_STATES} required value={formData.mciCouncilState || ""} error={errors.mciCouncilState} isFilled={!!formData.mciCouncilState} onChange={updateField} />
+                    <StableSelectInput field="mciCouncilState" label="Council State" options={COUNCIL_STATE_OPTIONS} required value={formData.mciCouncilState || ""} error={errors.mciCouncilState} isFilled={!!formData.mciCouncilState} onChange={updateField} />
                   </div>
                 )}
                 {type?.requiresASI && (

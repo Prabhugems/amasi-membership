@@ -468,6 +468,42 @@ function getArticleVars(application: AcademicEventApplication): ArticleVars {
         eventNoun: "programme",
         party2Label: "PROGRAMME ORGANIZER",
       }
+    case "robotic":
+      // No fixed fee set for the Robotic programme: fee and AMASI share are
+      // proposed in the application and fixed by AMASI HQ in the written approval.
+      return {
+        programTitle: "AMASI Robotic Surgery Programme",
+        programTagline: "One Day Interactive CME Programme",
+        purposeDetail: "to enhance skills and knowledge in safe and effective robotic-assisted surgery",
+        structureBullets: [
+          "One Day Interactive CME Programme",
+          "Live or recorded robotic surgery demonstrations - Optional if facilities available",
+          "Programme content, timings and sessions as approved by AMASI HQ",
+          "Focus on safety protocols, latest techniques, and best practices in robotic surgery",
+          "Expert faculty sharing insights on robotic-assisted surgery",
+        ],
+        party1Responsibilities: [
+          ...APPROVED_PROGRAMME_PARTY1_RESPONSIBILITIES,
+          "Designate qualified faculty members",
+        ],
+        party2Responsibilities: [
+          "Provide venue and facilities meeting AMASI standards",
+          "Arrange faculty travel and accommodation",
+          "May propose faculties which must be finalized by AMASI headquarters",
+          ...APPROVED_PROGRAMME_PARTY2_RESPONSIBILITIES,
+        ],
+        registrationFees: APPROVED_PROGRAMME_REGISTRATION_TERMS,
+        sponsorshipNote: "Optional sponsorship funds for organizers",
+        facultyTerms: [
+          "Qualified faculty designated by AMASI",
+          "Expert surgeons with robotic surgery expertise",
+          "Travel costs borne by organizer",
+          "AMASI handles all certifications",
+        ],
+        eligibilityTerms: SLCP_ELIGIBILITY_TERMS,
+        eventNoun: "programme",
+        party2Label: "PROGRAMME ORGANIZER",
+      }
     case "nextgen":
       return {
         programTitle: "AMASI NextGen: Nurturing the Future",
@@ -962,7 +998,7 @@ function renderNumberedClauseMou(application: AcademicEventApplication, signatur
 // ---------------------------------------------------------------------------
 
 const COLLEGE_OF_MAS_TYPES: ApplicationTypeId[] = ["fmas", "mmas", "dmas"]
-const ARTICLE_TYPES: ApplicationTypeId[] = ["slcp", "slhp", "nextgen", "meet_the_master", "zonal_event"]
+const ARTICLE_TYPES: ApplicationTypeId[] = ["slcp", "slhp", "robotic", "nextgen", "meet_the_master", "zonal_event"]
 const NUMBERED_CLAUSE_TYPES: ApplicationTypeId[] = ["workshop", "rural_program", "amasicon", "blood_donation"]
 
 export async function generateMouPdf(

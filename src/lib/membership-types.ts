@@ -153,6 +153,11 @@ export const INDIAN_STATES = [
 // Source of truth: AMASI By-Laws 2023, Schedule § Guidelines for Zonal Chapters
 // (Central Zone clause amended 5 Nov 2023, Raipur GBM). Ladakh is not named in the
 // bylaw — carved from J&K post-2019, kept with North Zone alongside J&K.
+// Council State choices for the MCI/Council registration field: Indian State
+// Medical Councils plus overseas options, so doctors registered outside India
+// (e.g. Nepal Medical Council) are not blocked by a required field they can't fill.
+export const COUNCIL_STATE_OPTIONS = [...INDIAN_STATES, "Nepal", "Other (outside India)"]
+
 export const STATE_TO_ZONE: Record<string, string> = {
   "Tamil Nadu": "South Zone", "Karnataka": "South Zone", "Kerala": "South Zone",
   "Andhra Pradesh": "South Zone", "Telangana": "South Zone",

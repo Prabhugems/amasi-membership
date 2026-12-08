@@ -13,7 +13,7 @@ import {
 } from "lucide-react"
 import { formatDate } from "@/lib/utils"
 import { toast } from "sonner"
-import { INDIAN_STATES } from "@/lib/membership-types"
+import { INDIAN_STATES, COUNCIL_STATE_OPTIONS } from "@/lib/membership-types"
 import { ProfileOtp } from "@/components/profile/profile-otp"
 import { compressImageIfNeeded } from "@/lib/compress-image"
 import { findDocumentByCanonicalKey } from "@/lib/document-keys"
@@ -854,7 +854,7 @@ function ResubmitContent() {
                 label="MCI State"
                 name="mciCouncilState"
                 value={form.mciCouncilState}
-                options={INDIAN_STATES}
+                options={COUNCIL_STATE_OPTIONS}
                 onChange={handleChange}
               />
             </div>

@@ -16,6 +16,7 @@ export const DIRECTOR_ROLE_BY_APPLICATION_TYPE: Partial<Record<ApplicationTypeId
   nextgen: "director_nextgen",
   slcp: "director_slcp",
   slhp: "director_slhp",
+  robotic: "director_robotic",
 }
 
 // Associate/Assistant Directors under the primary National Director above —

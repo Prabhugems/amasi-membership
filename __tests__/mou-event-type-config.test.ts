@@ -4,11 +4,11 @@ import { RURAL_PROGRAM_CLAUSES, WORKSHOP_CLAUSES } from "@/lib/mou/mou-pdf"
 import { SMALL_STATE_CHAPTER_STATES } from "@/lib/mou/small-state-chapters"
 
 describe("EVENT_TYPE_CONFIG", () => {
-  it("has exactly the 12 in-scope event types", () => {
+  it("has exactly the 13 in-scope event types", () => {
     const ids = Object.keys(EVENT_TYPE_CONFIG).sort()
     expect(ids).toEqual([
       "amasicon", "blood_donation", "dmas", "fmas", "meet_the_master", "mmas", "nextgen",
-      "rural_program", "slcp", "slhp", "workshop", "zonal_event",
+      "rural_program", "robotic", "slcp", "slhp", "workshop", "zonal_event",
     ].sort())
   })
 

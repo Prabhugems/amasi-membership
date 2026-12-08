@@ -428,10 +428,8 @@ function getArticleVars(application: AcademicEventApplication): ArticleVars {
         party2Label: "PROGRAMME ORGANIZER",
       }
     case "slhp":
-      // No fixed national fee schedule has been set for SLHP yet, so (like
-      // Meet the Master / Zonal Event) the fee and any AMASI share are
-      // proposed in the application and fixed by AMASI HQ in the written
-      // approval — no numbers AMASI has not set.
+      // Registration fee ₹1,500 + GST (set by Prabhu 2026-12-08). AMASI's
+      // share is not set, so it is left to the written approval.
       return {
         programTitle: "AMASI Safe Laparoscopic Hernia Programme",
         programTagline: "One Day Interactive CME Programme",
@@ -454,7 +452,11 @@ function getArticleVars(application: AcademicEventApplication): ArticleVars {
           "May propose faculties which must be finalized by AMASI headquarters",
           ...APPROVED_PROGRAMME_PARTY2_RESPONSIBILITIES,
         ],
-        registrationFees: APPROVED_PROGRAMME_REGISTRATION_TERMS,
+        registrationFees: [
+          "Registration fee: ₹1,500 + GST per delegate",
+          "Any share of registration income payable to AMASI as fixed by AMASI HQ in the written approval",
+          "Registration managed by the organizer",
+        ],
         sponsorshipNote: "Optional sponsorship funds for organizers",
         facultyTerms: [
           "Qualified faculty designated by AMASI",

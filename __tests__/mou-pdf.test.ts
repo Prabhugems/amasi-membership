@@ -156,6 +156,7 @@ describe("generateMouPdf", () => {
     const buffer = await generateMouPdf(app, "AMASI Safe Laparoscopic Hernia Programme")
     expect(buffer.subarray(0, 5).toString()).toBe("%PDF-")
     expect(extractPdfText(buffer)).toContain("Hernia")
+    expect(extractPdfText(buffer)).toContain("Rs. 1,500 + GST")
   })
 
   it("produces a valid, non-trivial PDF for the Article family (slcp)", async () => {

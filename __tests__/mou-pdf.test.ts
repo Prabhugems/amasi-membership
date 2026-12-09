@@ -167,6 +167,7 @@ describe("generateMouPdf", () => {
     expect(text).toContain("Robotic Surgery Skill Course")
     expect(text).toContain("DIVISION OF RESPONSIBILITIES")
     expect(text).toContain("College of MAS")
+    expect(text).not.toMatch(/OMR|endo ?trainer|Examination/i)
   })
 
   it("produces a valid, non-trivial PDF for the Article family (slcp)", async () => {

@@ -140,8 +140,8 @@ interface ClauseSection {
   clauses: ClauseItem[]
 }
 
-function buildCollegeOfMasSections(course: string): ClauseSection[] {
-  return [
+function buildCollegeOfMasSections(course: string, hasExam = true): ClauseSection[] {
+  const sections: ClauseSection[] = [
     {
       heading: "PARTIES AND AUTHORITY",
       clauses: [
@@ -172,7 +172,7 @@ function buildCollegeOfMasSections(course: string): ClauseSection[] {
           subBullets: [
             "Flyer, brochure, website management, and online registration",
             "Scientific program, faculty selection, e-badge preparation",
-            "OMR sheets, question papers, certificates, feedback collection",
+            hasExam ? "OMR sheets, question papers, certificates, feedback collection" : "Certificates and feedback collection",
             "Financial management and vendor payments",
           ],
         },
@@ -180,7 +180,7 @@ function buildCollegeOfMasSections(course: string): ClauseSection[] {
           text: "Organizing Committee:",
           subBullets: [
             "Venue, accommodation, catering, local transport arrangements",
-            "AV setup, seating, signage, endotrainer setup for examination",
+            hasExam ? "AV setup, seating, signage, endotrainer setup for examination" : "AV setup, seating, signage",
             "Faculty hospitality, kit distribution, local coordination",
           ],
         },
@@ -222,7 +222,7 @@ function buildCollegeOfMasSections(course: string): ClauseSection[] {
       heading: "ACADEMIC STANDARDS",
       clauses: [
         { text: "Curriculum: Scientific program standardized by College of MAS. No content changes without approval." },
-        { text: "Examination: College of MAS prepares OMR sheets/question papers. Convenor sets up endo trainers." },
+        ...(hasExam ? [{ text: "Examination: College of MAS prepares OMR sheets/question papers. Convenor sets up endo trainers." }] : []),
       ],
     },
     {
@@ -240,6 +240,7 @@ function buildCollegeOfMasSections(course: string): ClauseSection[] {
       clauses: [{ text: "Deadline: MOU must be signed at least 30 days before the event, or automatic cancellation applies." }],
     },
   ]
+  return sections
 }
 
 function CollegeOfMasSection({ section }: { section: ClauseSection }) {
@@ -267,7 +268,7 @@ function CollegeOfMasSection({ section }: { section: ClauseSection }) {
 function renderCollegeOfMasMou(application: AcademicEventApplication, typeLabel: string) {
   const typeId = application.application_type_id as "fmas" | "mmas" | "dmas" | "robotic"
   const course = COLLEGE_OF_MAS_COURSE_NAMES[typeId] ?? typeLabel
-  const sections = buildCollegeOfMasSections(course)
+  const sections = buildCollegeOfMasSections(course, typeId !== "robotic")
 
   return (
     <Document>

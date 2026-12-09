@@ -159,11 +159,14 @@ describe("generateMouPdf", () => {
     expect(extractPdfText(buffer)).toContain("Rs. 1,500 + GST")
   })
 
-  it("produces a valid PDF for robotic with robotic wording", async () => {
+  it("produces the College of MAS (FMAS-format) PDF for robotic", async () => {
     const app = baseApplication({ application_type_id: "robotic" })
-    const buffer = await generateMouPdf(app, "AMASI Robotic Surgery Programme")
+    const buffer = await generateMouPdf(app, "Robotic Surgery Programme")
     expect(buffer.subarray(0, 5).toString()).toBe("%PDF-")
-    expect(extractPdfText(buffer)).toContain("Robotic Surgery Programme")
+    const text = extractPdfText(buffer)
+    expect(text).toContain("Robotic Surgery Skill Course")
+    expect(text).toContain("DIVISION OF RESPONSIBILITIES")
+    expect(text).toContain("College of MAS")
   })
 
   it("produces a valid, non-trivial PDF for the Article family (slcp)", async () => {

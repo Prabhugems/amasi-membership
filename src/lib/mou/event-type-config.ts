@@ -97,9 +97,8 @@ export const EVENT_TYPE_CONFIG: Record<ApplicationTypeId, EventTypeUiConfig | Mo
       "high_speed_internet", "expected_participants", "live_surgery_demo", "zone"],
   },
   robotic: {
-    id: "robotic", label: "Robotic Surgery Programme", description: "AMASI Robotic Surgery Programme hosting application",
-    fields: ["amasi_membership_number", "auditorium_facilities", "committee_member_photo", "institution_photo",
-      "high_speed_internet", "expected_participants", "live_surgery_demo", "zone"],
+    id: "robotic", label: "Robotic Surgery Programme", description: "Robotic Surgery skill course (College of MAS format, same as FMAS)",
+    fields: ["amasi_membership_number", "auditorium_facilities", "committee_member_photo", "institution_photo", "zone"],
   },
   workshop: {
     id: "workshop", label: "Workshop / CME / Conference", description: "AMASI workshop, CME, or conference hosting application (other than AMASICON)",

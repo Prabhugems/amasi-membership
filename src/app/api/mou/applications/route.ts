@@ -9,7 +9,7 @@ import { createApplication, getRoleAssignment } from "@/lib/mou/supabase-helpers
 import { createApprovalToken } from "@/lib/mou/approval-token"
 import { createEditToken } from "@/lib/mou/edit-token"
 import { sendApplicantConfirmation, sendSecretaryApprovalRequest, sendFyiNotification } from "@/lib/mou/notify"
-import { getEventTypeConfig, isMouEventTypeConfig, SHARED_TYPE_SPECIFIC_COLUMN_KEYS } from "@/lib/mou/event-type-config"
+import { getEventTypeConfig, isMouEventTypeConfig, MMAS_TRACKS, SHARED_TYPE_SPECIFIC_COLUMN_KEYS } from "@/lib/mou/event-type-config"
 import { validateTypeSpecificFields } from "@/lib/mou/type-specific-validation"
 import { computeMouHash, createMouSignature } from "@/lib/mou/mou-signature"
 import { checkRateLimit } from "@/lib/rate-limit"
@@ -134,6 +134,14 @@ export async function POST(request: NextRequest) {
   if (!typeConfig) return Response.json({ status: false, message: "Unknown application type" }, { status: 400 })
   if (typeConfig.fields.includes("zone") && !body.zone) {
     return Response.json({ status: false, message: "Zone is required for this event type" }, { status: 400 })
+  }
+
+  if (typeConfig.fields.includes("course_track")) {
+    const track = rawBody.course_track
+    if (!MMAS_TRACKS.some((t) => t.value === track)) {
+      return Response.json({ status: false, message: "Course track is required for this event type" }, { status: 400 })
+    }
+    body.type_specific_data = { _v: 1, course_track: track }
   }
 
   if (isMouEventTypeConfig(typeConfig)) {

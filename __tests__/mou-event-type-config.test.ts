@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { EVENT_TYPE_CONFIG, getEventTypeConfig, isMouEventTypeConfig, type MouEventTypeConfig } from "@/lib/mou/event-type-config"
+import { EVENT_TYPE_CONFIG, getEventTypeConfig, isMouEventTypeConfig, MMAS_TRACKS, mmasTrackLabel, type MouEventTypeConfig } from "@/lib/mou/event-type-config"
 import { RURAL_PROGRAM_CLAUSES, WORKSHOP_CLAUSES } from "@/lib/mou/mou-pdf"
 import { SMALL_STATE_CHAPTER_STATES } from "@/lib/mou/small-state-chapters"
 
@@ -24,6 +24,25 @@ describe("EVENT_TYPE_CONFIG", () => {
 
   it("getEventTypeConfig returns the config for a known type", () => {
     expect(getEventTypeConfig("fmas")?.label).toBe("FMAS Course")
+  })
+})
+
+describe("MMAS course track", () => {
+  it("offers exactly Hernia, Colorectal, Upper GI, Bariatric and HPB", () => {
+    expect(MMAS_TRACKS.map((t) => t.label)).toEqual(["Hernia", "Colorectal", "Upper GI", "Bariatric", "HPB"])
+  })
+
+  it("only MMAS asks for a track", () => {
+    for (const config of Object.values(EVENT_TYPE_CONFIG)) {
+      expect(config.fields.includes("course_track")).toBe(config.id === "mmas")
+    }
+  })
+
+  it("mmasTrackLabel maps a stored value to its label and ignores unknown values", () => {
+    expect(mmasTrackLabel("upper_gi")).toBe("Upper GI")
+    expect(mmasTrackLabel("hpb")).toBe("HPB")
+    expect(mmasTrackLabel("nonsense")).toBeNull()
+    expect(mmasTrackLabel(undefined)).toBeNull()
   })
 })
 

@@ -268,6 +268,42 @@ describe("POST /api/mou/applications", () => {
     expect(res.status).toBe(500)
   })
 
+  it("rejects an MMAS application with no course track", async () => {
+    const req = new Request("http://test/api/mou/applications", { method: "POST", body: JSON.stringify({ ...validBody, application_type_id: "mmas" }) })
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const res = await POST(req as any)
+    expect(res.status).toBe(400)
+    expect((await res.json()).message).toMatch(/course track/i)
+    expect(createApplication).not.toHaveBeenCalled()
+  })
+
+  it("rejects an MMAS application with an unknown course track", async () => {
+    const req = new Request("http://test/api/mou/applications", { method: "POST", body: JSON.stringify({ ...validBody, application_type_id: "mmas", course_track: "cardiac" }) })
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const res = await POST(req as any)
+    expect(res.status).toBe(400)
+    expect(createApplication).not.toHaveBeenCalled()
+  })
+
+  it.each(["hernia", "colorectal", "upper_gi", "bariatric", "hpb"])("stores the %s track in type_specific_data and nowhere else", async (track) => {
+    const req = new Request("http://test/api/mou/applications", { method: "POST", body: JSON.stringify({ ...validBody, application_type_id: "mmas", course_track: track }) })
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const res = await POST(req as any)
+    expect(res.status).toBe(200)
+    const inserted = vi.mocked(createApplication).mock.calls[0][0] as unknown as Record<string, unknown>
+    expect(inserted.type_specific_data).toEqual({ _v: 1, course_track: track })
+    expect(inserted).not.toHaveProperty("course_track")
+  })
+
+  it("does not ask for or store a course track for FMAS", async () => {
+    const req = new Request("http://test/api/mou/applications", { method: "POST", body: JSON.stringify({ ...validBody, course_track: "hernia" }) })
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const res = await POST(req as any)
+    expect(res.status).toBe(200)
+    const inserted = vi.mocked(createApplication).mock.calls[0][0] as unknown as Record<string, unknown>
+    expect(inserted.type_specific_data).toBeUndefined()
+  })
+
   it("does not call validateTypeSpecificFields/createMouSignature for the other 7 unchanged types (fmas)", async () => {
     const { createMouSignature } = await import("@/lib/mou/mou-signature")
     const req = new Request("http://test/api/mou/applications", { method: "POST", body: JSON.stringify(validBody) })

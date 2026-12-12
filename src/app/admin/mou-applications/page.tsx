@@ -32,6 +32,7 @@ import {
   EVENT_TYPE_CONFIG,
   getEventTypeConfig,
   isMouEventTypeConfig,
+  mmasTrackLabel,
   SHARED_TYPE_SPECIFIC_COLUMN_KEYS,
   type TypeSpecificFieldDef,
 } from "@/lib/mou/event-type-config"
@@ -416,6 +417,9 @@ function DetailDialog({ id, onClose }: { id: string; onClose: () => void }) {
                   <Field label="Phone" value={app.phone_number} />
                   <Field label="Institution" value={app.primary_institution} />
                   <Field label="Zone" value={app.zone} />
+                  {app.application_type_id === "mmas" && (
+                    <Field label="Course track" value={mmasTrackLabel(typeSpecificData.course_track)} />
+                  )}
                 </div>
               </div>
 

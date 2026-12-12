@@ -5,7 +5,21 @@ import { SMALL_STATE_CHAPTER_STATES } from "./small-state-chapters"
 export type MouFieldKey =
   | "amasi_membership_number" | "auditorium_facilities" | "committee_member_photo"
   | "institution_photo" | "high_speed_internet" | "expected_participants"
-  | "live_surgery_demo" | "event_name" | "zone"
+  | "live_surgery_demo" | "event_name" | "zone" | "course_track"
+
+// MMAS is run as one course per surgical track, so an MMAS application must
+// say which. Stored in type_specific_data.course_track (no column needed).
+export const MMAS_TRACKS = [
+  { value: "hernia", label: "Hernia" },
+  { value: "colorectal", label: "Colorectal" },
+  { value: "upper_gi", label: "Upper GI" },
+  { value: "bariatric", label: "Bariatric" },
+  { value: "hpb", label: "HPB" },
+] as const
+
+export function mmasTrackLabel(value: unknown): string | null {
+  return MMAS_TRACKS.find((t) => t.value === value)?.label ?? null
+}
 
 export interface EventTypeUiConfig {
   id: ApplicationTypeId
@@ -80,7 +94,7 @@ export const EVENT_TYPE_CONFIG: Record<ApplicationTypeId, EventTypeUiConfig | Mo
   },
   mmas: {
     id: "mmas", label: "MMAS Course", description: "Mastery in Minimal Access Surgery skill course",
-    fields: ["amasi_membership_number", "auditorium_facilities", "committee_member_photo", "institution_photo", "zone"],
+    fields: ["amasi_membership_number", "auditorium_facilities", "committee_member_photo", "institution_photo", "zone", "course_track"],
   },
   dmas: {
     id: "dmas", label: "DMAS Course", description: "Diploma in Minimal Access Surgery skill course",

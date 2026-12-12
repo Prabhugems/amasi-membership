@@ -11,7 +11,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
-import { getEventTypeConfig, isMouEventTypeConfig } from "@/lib/mou/event-type-config"
+import { getEventTypeConfig, isMouEventTypeConfig, MMAS_TRACKS } from "@/lib/mou/event-type-config"
 import { MouScrollPanel, isScrolledToEnd } from "@/components/mou/mou-scroll-panel"
 import { TypeSpecificSection, defaultTypeSpecificValues } from "@/components/mou/type-specific-section"
 import { INDIAN_STATES, STATE_TO_ZONE } from "@/lib/membership-types"
@@ -35,6 +35,7 @@ interface FormState {
   venue_zip: string
   venue_country: string
   zone: Zone
+  course_track: string
   auditorium_hall_a: boolean
   auditorium_hall_b: boolean
   av_equipment: boolean
@@ -66,6 +67,7 @@ const INITIAL_STATE: FormState = {
   venue_zip: "",
   venue_country: "India",
   zone: "",
+  course_track: "",
   auditorium_hall_a: false,
   auditorium_hall_b: false,
   av_equipment: false,
@@ -468,6 +470,7 @@ export function ApplicationForm({ typeId }: { typeId: ApplicationTypeId }) {
     form.primary_institution.trim() &&
     form.preferred_date_1.trim() &&
     (!fields.has("zone") || form.zone) &&
+    (!fields.has("course_track") || form.course_track) &&
     form.agree_terms &&
     form.certify_accurate &&
     form.authority_confirm &&
@@ -513,6 +516,7 @@ export function ApplicationForm({ typeId }: { typeId: ApplicationTypeId }) {
       }
       if (form.applicant_amasi_number.trim()) payload.applicant_amasi_number = form.applicant_amasi_number.trim()
       if (fields.has("zone") && form.zone) payload.zone = form.zone
+      if (fields.has("course_track") && form.course_track) payload.course_track = form.course_track
       if (fields.has("auditorium_facilities")) {
         payload.auditorium_hall_a = form.auditorium_hall_a
         payload.auditorium_hall_b = form.auditorium_hall_b
@@ -658,6 +662,21 @@ export function ApplicationForm({ typeId }: { typeId: ApplicationTypeId }) {
                 >
                   <option value="">Select...</option>
                   {ZONES.map((z) => <option key={z} value={z}>{z}</option>)}
+                </select>
+              </div>
+            )}
+            {fields.has("course_track") && (
+              <div>
+                <Label className="text-xs">
+                  Course track<span className="text-destructive ml-0.5">*</span>
+                </Label>
+                <select
+                  className="mt-1 flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  value={form.course_track}
+                  onChange={(e) => set("course_track", e.target.value)}
+                >
+                  <option value="">Select...</option>
+                  {MMAS_TRACKS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
                 </select>
               </div>
             )}

@@ -1,13 +1,13 @@
 // Hourly: alerts if a monitored MOU cron hasn't recorded a successful
-// heartbeat in 36 hours (Part B item 9). Covers a job that's stopped
+// heartbeat within its own threshold (src/lib/cron-stale-thresholds.ts) (Part B item 9). Covers a job that's stopped
 // firing entirely, not just one that ran and threw — Sentry.captureException
 // at each job's own catch block already covers the latter.
 import * as Sentry from "@sentry/nextjs"
 import { createAdminClient } from "@/lib/supabase"
 import { sendMouAlertEmail } from "@/lib/mou/notify"
+import { isHeartbeatStale } from "@/lib/cron-stale-thresholds"
 
 const MONITORED_JOBS = ["mou-report-reminders", "mou-weekly-digest"] as const
-const STALE_AFTER_HOURS = 36
 // Don't re-alert every hour once a job is stale — only once per this window.
 const REALERT_AFTER_HOURS = 36
 
@@ -33,7 +33,6 @@ export async function GET(request: Request) {
   }
 
   const now = Date.now()
-  const staleMs = STALE_AFTER_HOURS * 60 * 60 * 1000
   const realertMs = REALERT_AFTER_HOURS * 60 * 60 * 1000
   const byJob = new Map((heartbeats ?? []).map((h) => [h.job_name, h]))
 
@@ -41,7 +40,7 @@ export async function GET(request: Request) {
   for (const jobName of MONITORED_JOBS) {
     const row = byJob.get(jobName)
     const lastSuccessMs = row?.last_success_at ? new Date(row.last_success_at).getTime() : null
-    const isStale = !lastSuccessMs || now - lastSuccessMs > staleMs
+    const isStale = isHeartbeatStale(jobName, lastSuccessMs, now)
     if (!isStale) continue
 
     const lastAlertedMs = row?.last_alerted_at ? new Date(row.last_alerted_at).getTime() : null

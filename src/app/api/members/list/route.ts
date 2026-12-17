@@ -2,6 +2,7 @@ import { NextRequest } from "next/server"
 import { createAdminClient } from "@/lib/supabase"
 import { getAdminSession } from "@/lib/auth"
 import { signRecordsFields } from "@/lib/storage-url"
+import { classifyMemberQuery } from "@/lib/member-query"
 
 export async function GET(request: NextRequest) {
   const session = await getAdminSession()
@@ -34,12 +35,13 @@ export async function GET(request: NextRequest) {
     // Search — case-insensitive, strip "dr." from search
     if (search) {
       const cleanSearch = search.replace(/^dr\.?\s*/i, "").trim()
-      if (cleanSearch.includes("@")) {
-        query = query.ilike("email", `%${cleanSearch}%`)
-      } else if (/^\d{10}$/.test(cleanSearch)) {
-        query = query.eq("phone", cleanSearch)
-      } else if (/^\d+$/.test(cleanSearch)) {
-        query = query.eq("amasi_number", parseInt(cleanSearch))
+      const parsed = classifyMemberQuery(cleanSearch)
+      if (parsed.kind === "email") {
+        query = query.ilike("email", `%${parsed.value}%`)
+      } else if (parsed.kind === "phone") {
+        query = query.in("phone", parsed.candidates)
+      } else if (parsed.kind === "amasi_number") {
+        query = query.eq("amasi_number", parsed.value)
       } else {
         query = query.ilike("name", `%${cleanSearch}%`)
       }

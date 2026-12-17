@@ -55,7 +55,7 @@ const h = vi.hoisted(() => {
     phone: 8056536384,
     mobile_code: "+91",
   }
-  const state = { lastSelect: "", selects: [] as string[] }
+  const state = { lastSelect: "", selects: [] as string[], filters: [] as unknown[][] }
 
   // `.select(cols)` records what was asked for and validates every column.
   // Terminal `.throwOnError()` either resolves with a synthetic row or rejects
@@ -77,8 +77,9 @@ const h = vi.hoisted(() => {
       },
     }
     const chain: Record<string, unknown> = {
-      ilike: () => chain,
-      eq: () => chain,
+      ilike: (...a: unknown[]) => { state.filters.push(["ilike", ...a]); return chain },
+      eq: (...a: unknown[]) => { state.filters.push(["eq", ...a]); return chain },
+      in: (...a: unknown[]) => { state.filters.push(["in", ...a]); return chain },
       order: () => chain,
       limit: () => terminal,
     }
@@ -148,6 +149,7 @@ function buildRequest(query: string, opts?: { bearer?: string }): NextRequest {
 beforeEach(() => {
   h.state.lastSelect = ""
   h.state.selects.length = 0
+  h.state.filters.length = 0
   h.captureExceptionSpy.mockClear()
   h.getMemberSessionImpl.mockResolvedValue({
     sub: "auth0|test",
@@ -232,5 +234,21 @@ describe("/api/members/search — a member reads back their OWN full profile", (
     h.getMemberSessionImpl.mockResolvedValue(null)
     await GET(buildRequest("Prabhu"))
     expect(h.state.selects).toEqual([PUBLIC_SELECT])
+  })
+})
+
+describe("/api/members/search — phone with country code (Dec 2026, #6541 shown #91)", () => {
+  it("'+91 98230 37342' searches phone, never amasi_number 91", async () => {
+    h.getMemberSessionImpl.mockResolvedValueOnce(null)
+    const res = await GET(buildRequest("+91 98230 37342"))
+    expect(res.status).toBe(200)
+    expect(h.state.filters).toContainEqual(["in", "phone", ["919823037342", "9823037342"]])
+    expect(h.state.filters.some((f) => f[0] === "eq" && f[1] === "amasi_number")).toBe(false)
+  })
+
+  it("a short number still searches amasi_number", async () => {
+    h.getMemberSessionImpl.mockResolvedValueOnce(null)
+    await GET(buildRequest("6541"))
+    expect(h.state.filters).toContainEqual(["eq", "amasi_number", 6541])
   })
 })

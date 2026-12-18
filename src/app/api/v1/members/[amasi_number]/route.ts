@@ -2,6 +2,7 @@ import { NextRequest } from "next/server"
 import { createAdminClient } from "@/lib/supabase"
 import { verifyApiKey } from "@/lib/api-key-auth"
 import { checkRateLimit } from "@/lib/rate-limit"
+import { classifyMemberQuery } from "@/lib/member-query"
 
 function formatMobile(phone: number | string | null, code: string | null): string | null {
   if (!phone) return null
@@ -33,20 +34,17 @@ export async function GET(
     )
   }
 
-  // Identifier can be AMASI number, email, or 10-digit phone. Partners (e.g.
+  // Identifier can be AMASI number, email, or phone (any format). Partners (e.g.
   // eventz360) forward whatever the user typed in their form to this route,
   // so accepting all three avoids forcing every partner to triage the input
   // type before the call. Path folder remains `[amasi_number]` for URL
   // backwards compatibility with existing API-key callers.
   const identifier = decodeURIComponent(amasiParam).trim()
-  const isEmail = identifier.includes("@")
-  const isPhone = /^\d{10}$/.test(identifier)
-  const asNum = Number(identifier)
-  const isAmasiNumber = !isEmail && !isPhone && Number.isFinite(asNum) && asNum > 0
-
-  if (!isEmail && !isPhone && !isAmasiNumber) {
+  // "+91 98230 37342", "09823037342" etc. are phones, never AMASI numbers.
+  const parsed = classifyMemberQuery(identifier)
+  if (parsed.kind === "name") {
     return Response.json(
-      { status: false, message: "Invalid identifier — expected AMASI number, email, or 10-digit phone" },
+      { status: false, message: "Invalid identifier — expected AMASI number, email, or phone number" },
       { status: 400 }
     )
   }
@@ -60,11 +58,13 @@ export async function GET(
     .select("amasi_number, name, first_name, last_name, email, phone, mobile_code, city, state")
     .eq("status", "active")
 
-  const query = isEmail
-    ? baseQuery.ilike("email", identifier).order("amasi_number", { ascending: true }).limit(1)
-    : isPhone
-    ? baseQuery.eq("phone", Number(identifier)).order("amasi_number", { ascending: true }).limit(1)
-    : baseQuery.eq("amasi_number", asNum).order("amasi_number", { ascending: true }).limit(1)
+  const filtered =
+    parsed.kind === "email"
+      ? baseQuery.ilike("email", parsed.value)
+      : parsed.kind === "phone"
+      ? baseQuery.in("phone", parsed.candidates)
+      : baseQuery.eq("amasi_number", parsed.value)
+  const query = filtered.order("amasi_number", { ascending: true }).limit(1)
 
   const { data: member, error } = await query.maybeSingle()
 

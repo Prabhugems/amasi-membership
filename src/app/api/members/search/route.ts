@@ -5,6 +5,7 @@ import { getAdminSession, getMemberSession } from "@/lib/auth"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { MEMBER_SELECT, PUBLIC_SELECT, SELF_SELECT } from "@/lib/member-search-fields"
 import { signRecordsFields, MEMBER_DOCUMENT_FIELDS } from "@/lib/storage-url"
+import { classifyMemberQuery } from "@/lib/member-query"
 
 // Union of fields the response mapper reads off a Supabase row. Every
 // field is optional because the SELECT varies by auth tier (admin = *,
@@ -62,8 +63,9 @@ export async function GET(request: NextRequest) {
 
   try {
     const supabase = createAdminClient()
-    const isEmail = query.includes("@")
-    const isPhone = /^\d{10}$/.test(query)
+    // Phone with country code / spaces ("+91 98230 37342") is a phone, never
+    // an AMASI number: parseInt used to read it as #91. See lib/member-query.
+    const parsed = classifyMemberQuery(query)
 
     const selectFields = isAdmin ? "*" : isMember ? MEMBER_SELECT : PUBLIC_SELECT
 
@@ -73,42 +75,39 @@ export async function GET(request: NextRequest) {
     // here and the response below masqueraded as a clean "No data found".
     let data: unknown[] | null = null
 
-    if (isEmail) {
+    if (parsed.kind === "email") {
       const { data: result } = await supabase
         .from("members")
         .select(selectFields)
-        .ilike("email", query.trim())
+        .ilike("email", parsed.value)
         .limit(1)
         .throwOnError()
       data = result
-    } else if (isPhone) {
+    } else if (parsed.kind === "phone") {
       const { data: result } = await supabase
         .from("members")
         .select(selectFields)
-        .eq("phone", query.trim())
+        .in("phone", parsed.candidates)
+        .limit(1)
+        .throwOnError()
+      data = result
+    } else if (parsed.kind === "amasi_number") {
+      const { data: result } = await supabase
+        .from("members")
+        .select(selectFields)
+        .eq("amasi_number", parsed.value)
         .limit(1)
         .throwOnError()
       data = result
     } else {
-      const asNum = parseInt(query)
-      if (!isNaN(asNum)) {
-        const { data: result } = await supabase
-          .from("members")
-          .select(selectFields)
-          .eq("amasi_number", asNum)
-          .limit(1)
-          .throwOnError()
-        data = result
-      } else {
-        const { data: result } = await supabase
-          .from("members")
-          .select(selectFields)
-          .ilike("name", `%${query}%`)
-          .order("name", { ascending: true })
-          .limit(30)
-          .throwOnError()
-        data = result
-      }
+      const { data: result } = await supabase
+        .from("members")
+        .select(selectFields)
+        .ilike("name", `%${parsed.value}%`)
+        .order("name", { ascending: true })
+        .limit(30)
+        .throwOnError()
+      data = result
     }
 
     // Members get the full profile of THEIR OWN row only (matched on the

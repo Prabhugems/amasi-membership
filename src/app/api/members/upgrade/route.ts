@@ -496,11 +496,12 @@ async function adminRows(supabase: Admin, rows: Row[]): Promise<Row[]> {
     new Set(rows.filter((r) => isPendingStatus(r.status)).map((r) => r.member_id).filter((v): v is string => typeof v === "string")),
   )
   const members = new Map<string, { membership_type: string | null; pg_degree_certificate: string | null }>()
-  if (memberIds.length > 0) {
+  // Batches of 200 ids keep each request URL well under PostgREST's limit.
+  for (let i = 0; i < memberIds.length; i += 200) {
     const { data, error } = await supabase
       .from("members")
       .select("id, membership_type, pg_degree_certificate")
-      .in("id", memberIds)
+      .in("id", memberIds.slice(i, i + 200))
     if (error) console.error("Upgrade list member lookup error:", error)
     for (const m of (data || []) as Row[]) {
       members.set(m.id as string, {

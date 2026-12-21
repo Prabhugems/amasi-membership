@@ -5,6 +5,7 @@ import { getAdminSession } from "@/lib/auth"
 import { logAdminAction } from "@/lib/audit-log"
 import { sendMemberApprovedWhatsApp } from "@/lib/whatsapp"
 import { escapeHtml } from "@/lib/html-escape"
+import { approvalBlockers } from "@/lib/upgrade-rules"
 import { Resend } from "resend"
 
 // Admin-initiated membership conversion. Skips the member-submitted flow
@@ -15,8 +16,8 @@ import { Resend } from "resend"
 //
 // Supported transitions (extended 2026-06-09 for ACM, follow-up to 3d0dede):
 //   - ALM → LM   (requires ASI membership no)
-//   - ACM → LM   (requires ASI membership no)
-//   - ACM → ALM  (no ASI required — qualified surgeon without ASI)
+//   - ACM → LM   (requires ASI membership no + PG degree certificate on file)
+//   - ACM → ALM  (requires PG degree certificate on file; no ASI)
 //
 // LM and ILM cannot be upgraded via this route. Member-submitted POST
 // /api/members/upgrade is still ALM → LM only.
@@ -103,6 +104,7 @@ export async function POST(request: NextRequest) {
       email: string
       phone: number | null
       membership_type: string
+      pg_degree_certificate: string | null
     }
 
     // Resolve the member — id first, fall back to amasi_number.
@@ -111,7 +113,7 @@ export async function POST(request: NextRequest) {
     if (memberId) {
       const { data } = await supabase
         .from("members")
-        .select("id, amasi_number, name, email, phone, membership_type")
+        .select("id, amasi_number, name, email, phone, membership_type, pg_degree_certificate")
         .eq("id", memberId)
         .maybeSingle()
       member = (data as MemberRecord | null) ?? null
@@ -121,7 +123,7 @@ export async function POST(request: NextRequest) {
       if (!Number.isNaN(asNum)) {
         const { data } = await supabase
           .from("members")
-          .select("id, amasi_number, name, email, phone, membership_type")
+          .select("id, amasi_number, name, email, phone, membership_type, pg_degree_certificate")
           .eq("amasi_number", asNum)
           .maybeSingle()
         member = (data as MemberRecord | null) ?? null
@@ -146,6 +148,26 @@ export async function POST(request: NextRequest) {
       return Response.json(
         { status: false, message: `Cannot upgrade ${fromType} → ${toType}.` },
         { status: 400 }
+      )
+    }
+
+    // Owner's rule (src/lib/upgrade-rules.ts): no conversion to ALM or LM
+    // without a PG degree certificate. An ACM member has to have one on file
+    // before an admin can initiate; ALM members already went through it.
+    // Same function the review queue's Approve uses, so the two agree.
+    const blockers = approvalBlockers({
+      fromType,
+      toType,
+      memberType: member.membership_type,
+      hasPgDegree: !!member.pg_degree_certificate?.trim(),
+      asiMembershipNo,
+      amasiNumber: member.amasi_number,
+      hasAsiCertificate: false,
+    })
+    if (blockers.length > 0) {
+      return Response.json(
+        { status: false, message: `Cannot upgrade: ${blockers.join("; ")}.`, blockers },
+        { status: 400 },
       )
     }
 

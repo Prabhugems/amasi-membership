@@ -6,7 +6,7 @@ import { checkRateLimit } from "@/lib/rate-limit"
 import { extractTextFromImage } from "@/lib/ocr"
 import { escapeHtml } from "@/lib/html-escape"
 import { UPLOADS_BUCKET } from "@/lib/storage-url"
-import { withUpgradeDocumentLinks } from "@/lib/upgrade-documents"
+import { requestPgDegreePath, upgradeDocumentHref, withUpgradeDocumentLinks } from "@/lib/upgrade-documents"
 import { Resend } from "resend"
 
 /** File-name extension reduced to a few safe characters (same rule as upgrade/acm). */
@@ -420,37 +420,108 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Members see only safe columns; admins see everything
-    const selectCols = isAdmin
-      ? "*"
-      : "id, upgrade_number, member_id, amasi_number, member_name, member_email, from_type, to_type, asi_membership_no, asi_state, ai_verified, ai_confidence, status, created_at, updated_at"
+    // Members see only safe columns (no documents); the admin path is below.
+    const selectCols =
+      "id, upgrade_number, member_id, amasi_number, member_name, member_email, from_type, to_type, asi_membership_no, asi_state, ai_verified, ai_confidence, status, created_at, updated_at"
 
-    let query = supabase
-      .from("membership_upgrades")
-      .select(selectCols)
-      .order("created_at", { ascending: false })
+    if (isAdmin) {
+      const rows = await fetchAllUpgrades(supabase)
+      if (!rows) {
+        return Response.json({ status: false, message: "Failed to fetch upgrades" }, { status: 500 })
+      }
+      return Response.json({ status: true, data: await adminRows(supabase, rows) })
+    }
 
-    if (!isAdmin && email) {
-      query = query.eq("member_email", email)
-    } else if (!isAdmin) {
+    if (!email) {
       return Response.json({ status: false, message: "Email or all=1 parameter required" }, { status: 400 })
     }
 
-    const { data, error } = await query
+    const { data, error } = await supabase
+      .from("membership_upgrades")
+      .select(selectCols)
+      .order("created_at", { ascending: false })
+      .eq("member_email", email)
 
     if (error) {
       console.error("Upgrade list error:", error)
       return Response.json({ status: false, message: "Failed to fetch upgrades" }, { status: 500 })
     }
 
-    const rows = (data || []) as unknown as Record<string, unknown>[]
-    // Admin rows carry the uploaded documents. Rows hold a bare path (new and
-    // ACM rows) or a year-long signed URL (older rows). Neither leaves this
-    // route: each becomes a same-origin link that re-checks the admin session.
-    const out = isAdmin ? withUpgradeDocumentLinks(rows) : rows
-    return Response.json({ status: true, data: out })
+    return Response.json({ status: true, data: data || [] })
   } catch (error: any) {
     console.error("Upgrade GET error:", error)
     return Response.json({ status: false, message: error.message }, { status: 500 })
   }
+}
+
+type Admin = ReturnType<typeof createAdminClient>
+type Row = Record<string, unknown>
+
+const PAGE = 1000
+
+/**
+ * Every upgrade row, newest first. A plain select stops at PostgREST's
+ * 1000-row cap, which silently hid the oldest requests and made the
+ * Approved / Rejected counts wrong once the table passed 1000 rows.
+ */
+async function fetchAllUpgrades(supabase: Admin): Promise<Row[] | null> {
+  const out: Row[] = []
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from("membership_upgrades")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(from, from + PAGE - 1)
+    if (error) {
+      console.error("Upgrade list error:", error)
+      return null
+    }
+    out.push(...((data || []) as Row[]))
+    if (!data || data.length < PAGE) return out
+  }
+}
+
+const isPendingStatus = (s: unknown) => s === "pending" || s === "pending_review"
+
+/**
+ * Admin view of the rows. Document values become admin-checked proxy links
+ * (rows hold a bare path or a legacy year-long signed URL; neither leaves this
+ * route). Pending rows also carry what the reviewer needs to apply the
+ * upgrade rules (src/lib/upgrade-rules.ts): the member's CURRENT type and
+ * whether a PG degree certificate exists on the request or on the member.
+ */
+async function adminRows(supabase: Admin, rows: Row[]): Promise<Row[]> {
+  const memberIds = Array.from(
+    new Set(rows.filter((r) => isPendingStatus(r.status)).map((r) => r.member_id).filter((v): v is string => typeof v === "string")),
+  )
+  const members = new Map<string, { membership_type: string | null; pg_degree_certificate: string | null }>()
+  // Batches of 200 ids keep each request URL well under PostgREST's limit.
+  for (let i = 0; i < memberIds.length; i += 200) {
+    const { data, error } = await supabase
+      .from("members")
+      .select("id, membership_type, pg_degree_certificate")
+      .in("id", memberIds.slice(i, i + 200))
+    if (error) console.error("Upgrade list member lookup error:", error)
+    for (const m of (data || []) as Row[]) {
+      members.set(m.id as string, {
+        membership_type: (m.membership_type as string | null) ?? null,
+        pg_degree_certificate: (m.pg_degree_certificate as string | null) ?? null,
+      })
+    }
+  }
+
+  return withUpgradeDocumentLinks(rows).map((row, i) => {
+    const original = rows[i]
+    const { documents: _documents, ...rest } = row
+    void _documents
+    const member = typeof original.member_id === "string" ? members.get(original.member_id) : undefined
+    const hasPg = !!requestPgDegreePath(original.documents) || !!member?.pg_degree_certificate?.trim()
+    return {
+      ...rest,
+      member_current_type: member ? member.membership_type : null,
+      has_pg_degree: hasPg,
+      pg_degree_url: hasPg && typeof original.id === "string" ? upgradeDocumentHref(original.id, "pg-degree") : null,
+    }
+  })
 }

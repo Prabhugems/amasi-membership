@@ -25,6 +25,7 @@ vi.mock("@/lib/rate-limit", () => ({
 vi.mock("@/lib/ocr", () => ({ extractTextFromImage: vi.fn() }))
 
 let rows: Record<string, unknown>[] = []
+let memberRows: Record<string, unknown>[] = []
 let selectedCols = ""
 let downloadedPath: string | null = null
 let fileType = "application/pdf"
@@ -37,15 +38,30 @@ const signMock = vi.fn()
 vi.mock("@/lib/supabase", () => ({
   createAdminClient: vi.fn(() => ({
     from: (table: string) => {
+      if (table === "members") {
+        const m: Record<string, unknown> = {
+          select: () => m,
+          in: () => m,
+          eq: () => m,
+          maybeSingle: async () => ({ data: null, error: null }),
+          then: (resolve: (v: unknown) => unknown) => resolve({ data: memberRows, error: null }),
+        }
+        return m
+      }
       if (table !== "membership_upgrades") throw new Error(`Unmocked Supabase table: ${table}`)
       let wantedId: string | null = null
-      const listResult = () => ({ data: rows, error: null })
+      let rangeFrom: number | null = null
+      const listResult = () => ({ data: rangeFrom === null ? rows : rows.slice(rangeFrom, rangeFrom + 1000), error: null })
       const chain: Record<string, unknown> = {
         select: (cols: string) => {
           selectedCols = cols
           return chain
         },
         order: () => chain,
+        range: (from: number) => {
+          rangeFrom = from
+          return chain
+        },
         eq: (_col: string, value: string) => {
           wantedId = value
           return chain
@@ -77,6 +93,7 @@ beforeEach(() => {
   downloadMock.mockClear()
   signMock.mockClear()
   downloadedPath = null
+  memberRows = []
   fileType = "application/pdf"
   rows = [
     { id: "u-1", asi_certificate_url: LEGACY_SIGNED, asi_email_proof_url: null },

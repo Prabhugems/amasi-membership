@@ -5,7 +5,14 @@ import { verifyMemberOwnership } from "@/lib/member-ownership"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { extractTextFromImage } from "@/lib/ocr"
 import { escapeHtml } from "@/lib/html-escape"
+import { UPLOADS_BUCKET } from "@/lib/storage-url"
+import { withUpgradeDocumentLinks } from "@/lib/upgrade-documents"
 import { Resend } from "resend"
+
+/** File-name extension reduced to a few safe characters (same rule as upgrade/acm). */
+function safeExt(name: string): string {
+  return (name.split(".").pop() || "pdf").replace(/[^a-zA-Z0-9]/g, "").slice(0, 5) || "pdf"
+}
 
 function getResend() {
   const key = process.env.RESEND_API_KEY?.trim()
@@ -93,7 +100,10 @@ export async function POST(request: NextRequest) {
       return Response.json({ status: false, message: "You already have a pending upgrade request" }, { status: 400 })
     }
 
-    // Upload files to Supabase Storage
+    // Upload files to Supabase Storage. Store the bare object PATH, never a
+    // signed URL: a stored signed URL is a bearer link that works without
+    // sign-in for its whole lifetime (these used to be valid for a year).
+    // The admin list links to an admin-checked proxy instead (GET below).
     let asiCertificateUrl: string | null = null
     let asiEmailProofUrl: string | null = null
 
@@ -113,30 +123,24 @@ export async function POST(request: NextRequest) {
     if (asiCertFile && asiCertFile.size > 0) {
       const err = await validateFile(asiCertFile, "ASI certificate")
       if (err) return Response.json({ status: false, message: err }, { status: 400 })
-      const ext = asiCertFile.name.split(".").pop() || "pdf"
+      const ext = safeExt(asiCertFile.name)
       const path = `upgrades/${memberId}/asi_certificate_${Date.now()}.${ext}`
       const { error: uploadError } = await supabase.storage
-        .from("uploads")
+        .from(UPLOADS_BUCKET)
         .upload(path, asiCertFile, { upsert: true })
-      if (!uploadError) {
-        const { data: urlData } = await supabase.storage.from("uploads").createSignedUrl(path, 60 * 60 * 24 * 365)
-        asiCertificateUrl = urlData?.signedUrl || null
-      }
+      if (!uploadError) asiCertificateUrl = path
     }
 
     const asiEmailFile = formData.get("asi_email_proof") as File | null
     if (asiEmailFile && asiEmailFile.size > 0) {
       const err = await validateFile(asiEmailFile, "ASI email proof")
       if (err) return Response.json({ status: false, message: err }, { status: 400 })
-      const ext = asiEmailFile.name.split(".").pop() || "pdf"
+      const ext = safeExt(asiEmailFile.name)
       const path = `upgrades/${memberId}/asi_email_proof_${Date.now()}.${ext}`
       const { error: uploadError } = await supabase.storage
-        .from("uploads")
+        .from(UPLOADS_BUCKET)
         .upload(path, asiEmailFile, { upsert: true })
-      if (!uploadError) {
-        const { data: urlData } = await supabase.storage.from("uploads").createSignedUrl(path, 60 * 60 * 24 * 365)
-        asiEmailProofUrl = urlData?.signedUrl || null
-      }
+      if (!uploadError) asiEmailProofUrl = path
     }
 
     // AI verification with OCR
@@ -371,7 +375,16 @@ export async function POST(request: NextRequest) {
 
     return Response.json({
       status: true,
-      upgrade: { ...upgrade, status: autoApproved ? "approved" : "pending_review" },
+      // Explicit fields only: the member's reply carries no document
+      // references, and a column added to the table later stays out too.
+      upgrade: {
+        id: upgrade.id,
+        upgrade_number: upgrade.upgrade_number,
+        from_type: upgrade.from_type,
+        to_type: upgrade.to_type,
+        created_at: upgrade.created_at,
+        status: autoApproved ? "approved" : "pending_review",
+      },
       auto_approved: autoApproved,
       message: autoApproved
         ? "Your membership has been upgraded to Life Member!"
@@ -430,7 +443,12 @@ export async function GET(request: NextRequest) {
       return Response.json({ status: false, message: "Failed to fetch upgrades" }, { status: 500 })
     }
 
-    return Response.json({ status: true, data: data || [] })
+    const rows = (data || []) as unknown as Record<string, unknown>[]
+    // Admin rows carry the uploaded documents. Rows hold a bare path (new and
+    // ACM rows) or a year-long signed URL (older rows). Neither leaves this
+    // route: each becomes a same-origin link that re-checks the admin session.
+    const out = isAdmin ? withUpgradeDocumentLinks(rows) : rows
+    return Response.json({ status: true, data: out })
   } catch (error: any) {
     console.error("Upgrade GET error:", error)
     return Response.json({ status: false, message: error.message }, { status: 500 })

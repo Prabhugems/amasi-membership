@@ -3,7 +3,13 @@ import { NextRequest } from "next/server"
 import { createAdminClient } from "@/lib/supabase"
 import { getAdminSession } from "@/lib/auth"
 import { UPLOADS_BUCKET, toStoragePath } from "@/lib/storage-url"
-import { UPGRADE_DOCUMENT_COLUMNS, isUpgradeDocumentKey } from "@/lib/upgrade-documents"
+import {
+  UPGRADE_DOCUMENT_COLUMNS,
+  isUpgradeColumnKey,
+  isUpgradeDocumentKey,
+  requestPgDegreePath,
+  type UpgradeDocumentKey,
+} from "@/lib/upgrade-documents"
 
 /**
  * GET /api/members/upgrade/[id]/document/[key]
@@ -18,8 +24,10 @@ import { UPGRADE_DOCUMENT_COLUMNS, isUpgradeDocumentKey } from "@/lib/upgrade-do
  * the page linked to it directly; ACM rows stored a bare path, which the page
  * turned into a relative href that 404'd.
  *
- * THE PATH NEVER COMES FROM THE URL. `key` picks one of two fixed columns on
- * the row; the storage path is whatever that column already holds.
+ * THE PATH NEVER COMES FROM THE URL. `key` picks one of three fixed places
+ * (two columns on the row, or the PG degree certificate: the request's own
+ * documents.pg_degree_certificate, else the member's pg_degree_certificate);
+ * the storage path is whatever that place already holds.
  */
 
 /** What we render inline. No SVG: it would run script on the admin origin. */
@@ -35,20 +43,13 @@ export async function GET(
   const { id, key } = await params
   // Own-property lookup only — `key` is caller-controlled.
   if (!isUpgradeDocumentKey(key)) return notFound()
-  const column = UPGRADE_DOCUMENT_COLUMNS[key]
 
   const supabase = createAdminClient()
-  const { data: row, error } = await supabase
-    .from("membership_upgrades")
-    .select(column)
-    .eq("id", id)
-    .maybeSingle()
+  const stored = await storedValue(supabase, id, key)
 
   // One shape of "no" for every miss, so the route answers nothing about rows.
-  if (error || !row) return notFound()
-
   // Accepts a bare path (new + ACM rows) or a legacy signed URL (older rows).
-  const path = toStoragePath((row as Record<string, unknown>)[column] as string | null)
+  const path = toStoragePath(stored)
   if (!path) return notFound()
 
   const { data: file, error: dlError } = await supabase.storage.from(UPLOADS_BUCKET).download(path)
@@ -75,4 +76,34 @@ export async function GET(
 
 function notFound() {
   return Response.json({ error: "Not found" }, { status: 404 })
+}
+
+/** The stored value behind `key` for upgrade `id`, or null for any miss. */
+async function storedValue(
+  supabase: ReturnType<typeof createAdminClient>,
+  id: string,
+  key: UpgradeDocumentKey,
+): Promise<string | null> {
+  if (isUpgradeColumnKey(key)) {
+    const column = UPGRADE_DOCUMENT_COLUMNS[key]
+    const { data: row, error } = await supabase.from("membership_upgrades").select(column).eq("id", id).maybeSingle()
+    if (error || !row) return null
+    const v = (row as Record<string, unknown>)[column]
+    return typeof v === "string" ? v : null
+  }
+
+  // pg-degree
+  const { data: row, error } = await supabase
+    .from("membership_upgrades")
+    .select("documents, member_id")
+    .eq("id", id)
+    .maybeSingle()
+  if (error || !row) return null
+  const own = requestPgDegreePath((row as Record<string, unknown>).documents)
+  if (own) return own
+  const memberId = (row as Record<string, unknown>).member_id
+  if (typeof memberId !== "string") return null
+  const { data: member } = await supabase.from("members").select("pg_degree_certificate").eq("id", memberId).maybeSingle()
+  const v = (member as Record<string, unknown> | null)?.pg_degree_certificate
+  return typeof v === "string" ? v : null
 }

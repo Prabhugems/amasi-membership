@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { formatDate } from "@/lib/utils"
+import { TIER_LABEL, approvalBlockers, classifyTier, upgradeRequirements, type UpgradeFacts } from "@/lib/upgrade-rules"
 import { toast } from "sonner"
 
 interface MemberLookupResult {
@@ -52,6 +53,11 @@ interface UpgradeRecord {
   asi_state: string | null
   asi_certificate_url: string | null
   asi_email_proof_url: string | null
+  /** Admin list only: the member's type right now (pending rows). */
+  member_current_type?: string | null
+  /** Admin list only: a PG degree certificate is on the request or the member. */
+  has_pg_degree?: boolean
+  pg_degree_url?: string | null
   ai_verified: boolean
   ai_confidence: "high" | "medium" | "low"
   review_notes: string | null
@@ -114,6 +120,67 @@ function StatCard({ label, count, color }: { label: string; count: number; color
         </div>
       </CardContent>
     </Card>
+  )
+}
+
+function upgradeFacts(u: UpgradeRecord): UpgradeFacts {
+  return {
+    fromType: u.from_type,
+    toType: u.to_type,
+    memberType: u.member_current_type,
+    hasPgDegree: !!u.has_pg_degree,
+    asiMembershipNo: u.asi_membership_no,
+    amasiNumber: u.amasi_number,
+    hasAsiCertificate: !!u.asi_certificate_url,
+  }
+}
+
+function tierText(value: string | null | undefined): string {
+  const t = classifyTier(value)
+  return t ? `${TIER_LABEL[t]} (${t})` : value || "Unknown"
+}
+
+/** "Associate Candidate Member (ACM) → Life Member (LM)", plus a warning when the member's type has moved on. */
+function UpgradeTypeLine({ upgrade, pending }: { upgrade: UpgradeRecord; pending: boolean }) {
+  const from = classifyTier(upgrade.from_type)
+  const current = classifyTier(upgrade.member_current_type)
+  const mismatch = pending && upgrade.member_current_type !== undefined && current !== from
+  return (
+    <div className="flex items-center gap-2 flex-wrap text-xs">
+      <span className="text-muted-foreground">Request:</span>
+      <span className="font-semibold text-foreground">
+        {tierText(upgrade.from_type)} → {tierText(upgrade.to_type)}
+      </span>
+      {mismatch && (
+        <span className="inline-flex items-center gap-1 text-red-700 dark:text-red-300">
+          <AlertTriangle className="h-3 w-3" />
+          member is {tierText(upgrade.member_current_type)} now
+        </span>
+      )}
+    </div>
+  )
+}
+
+/** What this request type needs, each as a small dot + text. Pending rows only. */
+function RequirementsChecklist({ upgrade }: { upgrade: UpgradeRecord }) {
+  const reqs = upgradeRequirements(upgradeFacts(upgrade)).filter((r) => r.key !== "member_type")
+  if (reqs.length === 0) return null
+  return (
+    <div className="flex items-center gap-3 flex-wrap text-xs">
+      <span className="text-muted-foreground">Needs:</span>
+      {reqs.map((r) => {
+        const dot = r.met ? "bg-emerald-500" : r.required ? "bg-red-500" : "bg-amber-500"
+        const text = r.met ? "text-foreground" : r.required ? "text-red-700 dark:text-red-300" : "text-muted-foreground"
+        return (
+          <span key={r.key} className={`inline-flex items-center gap-1.5 ${text}`} title={r.detail}>
+            <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+            {r.label.toLowerCase()} {r.met ? "✓" : r.required ? "missing" : "not uploaded"}
+            {!r.required && <span className="text-muted-foreground">(optional)</span>}
+            {r.detail && !r.met && <span className="text-muted-foreground">— {r.detail.toLowerCase()}</span>}
+          </span>
+        )
+      })}
+    </div>
   )
 }
 
@@ -294,6 +361,7 @@ function UpgradesContent() {
         {filtered.map((upgrade) => {
           const isExpanded = expandedId === upgrade.id
           const confidenceCfg = CONFIDENCE_CONFIG[upgrade.ai_confidence] || CONFIDENCE_CONFIG.low
+          const blockers = isPending(upgrade.status) ? approvalBlockers(upgradeFacts(upgrade)) : []
 
           return (
             <div
@@ -318,6 +386,9 @@ function UpgradesContent() {
                       </span>
                       <span className="text-xs text-muted-foreground">{upgrade.member_email}</span>
                     </div>
+
+                    <UpgradeTypeLine upgrade={upgrade} pending={isPending(upgrade.status)} />
+                    {isPending(upgrade.status) && <RequirementsChecklist upgrade={upgrade} />}
 
                     {/* ASI details */}
                     <div className="flex items-center gap-3 flex-wrap text-xs">
@@ -363,6 +434,19 @@ function UpgradesContent() {
                       {formatDate(upgrade.created_at)}
                     </span>
                     <div className="flex items-center gap-2">
+                      {upgrade.pg_degree_url && (
+                        <a
+                          href={upgrade.pg_degree_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <FileText className="h-3 w-3" />
+                          PG Degree
+                          <ExternalLink className="h-2.5 w-2.5" />
+                        </a>
+                      )}
                       {upgrade.asi_certificate_url && (
                         <a
                           href={upgrade.asi_certificate_url}
@@ -372,7 +456,7 @@ function UpgradesContent() {
                           onClick={(e) => e.stopPropagation()}
                         >
                           <FileText className="h-3 w-3" />
-                          Certificate
+                          ASI Certificate
                           <ExternalLink className="h-2.5 w-2.5" />
                         </a>
                       )}
@@ -397,11 +481,19 @@ function UpgradesContent() {
               {/* Expanded action panel */}
               {isExpanded && isPending(upgrade.status) && (
                 <div className="border-t bg-muted/20 p-4 space-y-3">
+                  {blockers.length > 0 && (
+                    <div className="text-xs text-red-700 dark:text-red-300 space-y-0.5">
+                      <p className="font-medium">Cannot approve yet:</p>
+                      {blockers.map((b) => (
+                        <p key={b}>• {b}</p>
+                      ))}
+                    </div>
+                  )}
                   <div className="flex items-center gap-3">
                     <Button
                       size="sm"
                       className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
-                      disabled={approveMutation.isPending || rejectMutation.isPending}
+                      disabled={blockers.length > 0 || approveMutation.isPending || rejectMutation.isPending}
                       onClick={() => approveMutation.mutate(upgrade.id)}
                     >
                       {approveMutation.isPending ? (

@@ -4,6 +4,9 @@ import { getAdminSession } from "@/lib/auth"
 import { logAdminAction } from "@/lib/audit-log"
 import { sendMemberApprovedWhatsApp } from "@/lib/whatsapp"
 import { escapeHtml } from "@/lib/html-escape"
+import { approvalBlockers } from "@/lib/upgrade-rules"
+import { requestPgDegreePath } from "@/lib/upgrade-documents"
+import { toStoragePath } from "@/lib/storage-url"
 import { Resend } from "resend"
 
 function getResend() {
@@ -64,6 +67,34 @@ export async function PATCH(
       t === "LM" ? "Life Member (LM)" : t === "ACM" ? "Associate Candidate Member (ACM)" : "Associate Life Member (ALM)"
 
     if (action === "approve") {
+      // The owner's upgrade rules (src/lib/upgrade-rules.ts) — the same
+      // function the /upgrades page uses to grey out Approve, so a stale or
+      // hand-crafted request is refused here too.
+      const { data: member, error: memberFetchError } = await supabase
+        .from("members")
+        .select("membership_type, pg_degree_certificate, asi_member_certificate")
+        .eq("id", upgrade.member_id)
+        .maybeSingle()
+      if (memberFetchError || !member) {
+        return Response.json({ status: false, message: "Member record not found for this request" }, { status: 404 })
+      }
+      const requestPg = requestPgDegreePath(upgrade.documents)
+      const blockers = approvalBlockers({
+        fromType: upgrade.from_type,
+        toType: upgrade.to_type,
+        memberType: member.membership_type,
+        hasPgDegree: !!requestPg || !!member.pg_degree_certificate?.trim(),
+        asiMembershipNo: upgrade.asi_membership_no,
+        amasiNumber: upgrade.amasi_number,
+        hasAsiCertificate: !!upgrade.asi_certificate_url,
+      })
+      if (blockers.length > 0) {
+        return Response.json(
+          { status: false, message: `Cannot approve: ${blockers.join("; ")}.`, blockers },
+          { status: 400 },
+        )
+      }
+
       const memberUpdate: Record<string, unknown> = {
         membership_type: toType,
         voting_eligible: toType === "LM",
@@ -72,6 +103,17 @@ export async function PATCH(
       if (toType === "LM") {
         memberUpdate.asi_membership_no = upgrade.asi_membership_no
         memberUpdate.asi_state = upgrade.asi_state || null
+      }
+      // Carry the documents this request was approved on onto the member, as
+      // the ACM auto-approve path already does — without this an admin
+      // approval left the member's Documents tab showing them as missing.
+      // Never overwrite a document the member already has.
+      if (requestPg && !member.pg_degree_certificate?.trim()) {
+        memberUpdate.pg_degree_certificate = toStoragePath(requestPg) ?? requestPg
+      }
+      const asiPath = toStoragePath(upgrade.asi_certificate_url)
+      if (toType === "LM" && asiPath && !member.asi_member_certificate?.trim()) {
+        memberUpdate.asi_member_certificate = asiPath
       }
       const { error: memberUpdateError } = await supabase
         .from("members")

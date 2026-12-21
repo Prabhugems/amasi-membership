@@ -375,11 +375,14 @@ export async function POST(request: NextRequest) {
 
     return Response.json({
       status: true,
-      // The member's reply carries no document references.
+      // Explicit fields only: the member's reply carries no document
+      // references, and a column added to the table later stays out too.
       upgrade: {
-        ...upgrade,
-        asi_certificate_url: undefined,
-        asi_email_proof_url: undefined,
+        id: upgrade.id,
+        upgrade_number: upgrade.upgrade_number,
+        from_type: upgrade.from_type,
+        to_type: upgrade.to_type,
+        created_at: upgrade.created_at,
         status: autoApproved ? "approved" : "pending_review",
       },
       auto_approved: autoApproved,

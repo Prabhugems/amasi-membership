@@ -106,6 +106,7 @@ const UPLOAD_TIPS: Record<string, { dos: string[]; donts: string[]; aiReads: str
   },
 }
 import { ProgressBar } from "@/components/apply/progress-bar"
+import { UploadThumb } from "@/components/apply/upload-thumb"
 
 const COLLEGE_OPTIONS = MEDICAL_COLLEGES_INDIA.map(c => ({
   label: c.name,
@@ -2673,7 +2674,7 @@ function ApplyForm() {
                         ) : upload.status === "uploaded" ? (
                           <Clock className="h-8 w-8 text-amber-500" />
                         ) : upload.file?.type?.startsWith("image/") ? (
-                          <img src={upload.preview} alt={label} className="h-full w-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; (e.target as HTMLImageElement).parentElement!.innerHTML = '<div class="flex items-center justify-center h-full w-full"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-primary"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m9 15 2 2 4-4"/></svg></div>' }} />
+                          <UploadThumb key={upload.preview} src={upload.preview} alt={label} />
                         ) : (
                           <FileCheck className="h-6 w-6 text-primary" />
                         )}
@@ -3721,7 +3722,7 @@ function ApplyForm() {
                 <div key={key} className="flex items-center gap-2 bg-muted/50 rounded-lg p-2">
                   <div className="h-10 w-10 rounded bg-muted flex items-center justify-center overflow-hidden shrink-0">
                     {upload.file?.type?.startsWith("image/") ? (
-                      <img src={upload.preview} alt="" className="h-full w-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = "none" }} />
+                      <UploadThumb key={upload.preview} src={upload.preview} alt="" iconClassName="h-4 w-4 text-primary" />
                     ) : (
                       <FileCheck className="h-4 w-4 text-primary" />
                     )}
